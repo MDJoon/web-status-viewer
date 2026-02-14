@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Status</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #121212;
+            color: white;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 500px;
+            background: #2c2c2c;
+            border-radius: 16px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1.6rem;
+        }
+
+        .info {
+            font-size: 1.1rem;
+            margin: 6px 0;
+        }
+
+        #chat {
+            margin-top: 15px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            padding: 10px;
+            max-height: 35vh;
+            overflow-y: auto;
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        #chat div {
+            margin-bottom: 4px;
+            word-break: break-word;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #444;
+            margin: 12px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="card">
+    <h2 id="name">로딩중...</h2>
+
+    <div id="hp" class="info"></div>
+    <div id="level" class="info"></div>
+    <div id="time" class="info"></div>
+
+    <hr>
+
+    <div id="chat"></div>
+</div>
+
+<script>
+    function formatTime(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        return `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    }
+
+    async function loadPlayer() {
+        const res = await fetch("/api/player");
+        const data = await res.json();
+
+        if (!data.online) {
+            document.getElementById("name").textContent = "플레이어 없음";
+            return;
+        }
+
+        document.getElementById("name").textContent = data.name;
+        document.getElementById("hp").textContent =
+            `❤️ HP: ${data.hp} / ${data.maxHp}`;
+        document.getElementById("level").textContent =
+            `⭐ 레벨: ${data.level}`;
+        document.getElementById("time").textContent =
+            `⏱ 플레이 타임: ${formatTime(data.playtime)}`;
+    }
+
+    async function loadChat() {
+        const res = await fetch("/api/chat");
+        const data = await res.json();
+
+        const chat = document.getElementById("chat");
+        chat.innerHTML = data.map(line => `<div>${line}</div>`).join("");
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    setInterval(() => {
+        loadPlayer();
+        loadChat();
+    }, 1000);
+
+    loadPlayer();
+    loadChat();
+</script>
+
+</body>
+</html>

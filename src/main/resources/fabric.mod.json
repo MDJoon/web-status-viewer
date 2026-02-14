@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "webstatus",
+	"version": "${version}",
+	"name": "WebStatus",
+	"description": "web status",
+	"authors": [
+		"MDJoon"
+	],
+	"environment": "*",
+	"entrypoints": {
+		"client": [
+			"com.mdjoon.webstatus.WebStatus"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.4",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
