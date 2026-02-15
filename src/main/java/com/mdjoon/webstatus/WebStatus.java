@@ -1,5 +1,6 @@
 package com.mdjoon.webstatus;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
@@ -42,6 +43,7 @@ public class WebStatus implements ClientModInitializer {
 
     private static final List<String> chatLog = new LinkedList<>();
 	private static final int MAX_LOG = 50;
+	private boolean isServerActivated = false;
 
 	@Override
 	public void onInitializeClient() {
@@ -59,16 +61,26 @@ public class WebStatus implements ClientModInitializer {
 			dispatcher.register(CommandManager.literal("webstatus")
 					.then(CommandManager.literal("on")
 							.executes(ctx -> {
-								startWebServer();
-								ctx.getSource().sendFeedback(
-										() -> Text.literal("Server was opened at " + ip + ":" + port), true);
+								if(!isServerActivated) {
+									startWebServer();
+									ctx.getSource().sendFeedback(
+											() -> Text.literal("Server is started at " + ip + ":" + port), true);
+								} else {
+									ctx.getSource().sendFeedback(
+											() -> Text.literal("Server is already activated"), true);
+								}
 								return 1;
 							}))
 					.then(CommandManager.literal("off")
 							.executes(ctx -> {
-								stopWebServer();
-								ctx.getSource().sendFeedback(
-										() -> Text.literal("Server closed"), true);
+								if(isServerActivated) {
+									stopWebServer();
+									ctx.getSource().sendFeedback(
+											() -> Text.literal("Server is closed"), true);
+								} else {
+									ctx.getSource().sendFeedback(
+											() -> Text.literal("Server is not activated"), true);
+								}
 								return 1;
 							}))
 			);
@@ -126,14 +138,16 @@ public class WebStatus implements ClientModInitializer {
                           "hp": %.1f,
                           "maxHp": %.1f,
                           "level": %d,
-                          "playtime": %d
+                          "playtime": %d,
+                          "hunger": %d
                         }
                         """,
 								p.getName().getString(),
 								p.getHealth(),
 								p.getMaxHealth(),
 								p.experienceLevel,
-								sec
+								sec,
+								p.getHungerManager().getFoodLevel()
 						);
 					}
 
@@ -166,6 +180,7 @@ public class WebStatus implements ClientModInitializer {
 				httpServer = null;
 			}
 		}, "WebStatus-HTTP").start();
+		isServerActivated = true;
 	}
 
 	private void stopWebServer() {
@@ -174,5 +189,6 @@ public class WebStatus implements ClientModInitializer {
 			httpServer = null;
 			System.out.println("[WebStatus] HTTP OFF");
 		}
+		isServerActivated = false;
 	}
 }

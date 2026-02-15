@@ -66,6 +66,7 @@
 
     <div id="hp" class="info"></div>
     <div id="level" class="info"></div>
+    <div id="hunger" class="info"></div>
     <div id="time" class="info"></div>
 
     <hr>
@@ -95,6 +96,8 @@
             `❤️ HP: ${data.hp} / ${data.maxHp}`;
         document.getElementById("level").textContent =
             `⭐ 레벨: ${data.level}`;
+        document.getElementById("hunger").textContent =
+            `🍖 배고픔: ${data.hunger}`;
         document.getElementById("time").textContent =
             `⏱ 플레이 타임: ${formatTime(data.playtime)}`;
     }
