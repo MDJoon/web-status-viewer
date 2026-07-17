@@ -1,22 +1,16 @@
 package com.mdjoon.webstatus;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.api.ModInitializer;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
-import net.minecraft.command.permission.Permission;
-import net.minecraft.command.permission.Permissions;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -32,16 +26,16 @@ public class WebStatus implements ClientModInitializer {
 	private static HttpServer httpServer;
 
 	private static final String ip;
-    static {
-        try {
-            ip = InetAddress.getLocalHost().getHostAddress();
-        } catch (UnknownHostException e) {
-            throw new RuntimeException(e);
-        }
-    }
+	static {
+		try {
+			ip = InetAddress.getLocalHost().getHostAddress();
+		} catch (UnknownHostException e) {
+			throw new RuntimeException(e);
+		}
+	}
 	private static final Integer port = 3030;
 
-    private static final List<String> chatLog = new LinkedList<>();
+	private static final List<String> chatLog = new LinkedList<>();
 	private static final int MAX_LOG = 50;
 	private boolean isServerActivated = false;
 
@@ -50,7 +44,7 @@ public class WebStatus implements ClientModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
 
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
-			addLog(message.getContent().getString());
+			addLog(message.decoratedContent().getString());
 		});
 
 		ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> {
@@ -58,32 +52,35 @@ public class WebStatus implements ClientModInitializer {
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, env) -> {
-			dispatcher.register(CommandManager.literal("webstatus")
-					.then(CommandManager.literal("on")
+			dispatcher.register(Commands.literal("webstatus")
+					.then(Commands.literal("on")
 							.executes(ctx -> {
 								if(!isServerActivated) {
 									startWebServer();
-									ctx.getSource().sendFeedback(
-											() -> Text.literal("Server is started at " + ip + ":" + port), true);
+									ctx.getSource().sendSuccess(
+											() -> Component.literal("Server is started at " + ip + ":" + port), true);
 								} else {
-									ctx.getSource().sendFeedback(
-											() -> Text.literal("Server is already activated"), true);
+									ctx.getSource().sendSuccess(
+											() -> Component.literal("Server is already activated"), true);
 								}
 								return 1;
 							}))
-					.then(CommandManager.literal("off")
+					.then(Commands.literal("off")
 							.executes(ctx -> {
 								if(isServerActivated) {
 									stopWebServer();
-									ctx.getSource().sendFeedback(
-											() -> Text.literal("Server is closed"), true);
+									ctx.getSource().sendSuccess(
+											() -> Component.literal("Server is closed"), true);
 								} else {
-									ctx.getSource().sendFeedback(
-											() -> Text.literal("Server is not activated"), true);
+									ctx.getSource().sendSuccess(
+											() -> Component.literal("Server is not activated"), true);
 								}
 								return 1;
 							}))
 			);
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(_ -> {
+			stopWebServer();
 		});
 	}
 
@@ -92,7 +89,7 @@ public class WebStatus implements ClientModInitializer {
 		synchronized (chatLog) {
 			chatLog.add(msg);
 			if (chatLog.size() > MAX_LOG) {
-				chatLog.remove(0);
+				chatLog.removeFirst();
 			}
 		}
 	}
@@ -120,15 +117,15 @@ public class WebStatus implements ClientModInitializer {
 				});
 
 				httpServer.createContext("/api/player", e -> {
-					ServerPlayerEntity p = server.getPlayerManager()
-							.getPlayerList().stream().findFirst().orElse(null);
+					ServerPlayer p = server.getPlayerList()
+							.getPlayers().stream().findFirst().orElse(null);
 
 					String json;
 					if (p == null) {
 						json = "{\"online\":false}";
 					} else {
-						int ticks = p.getStatHandler()
-								.getStat(Stats.CUSTOM.getOrCreateStat(Stats.PLAY_TIME));
+						int ticks = p.getStats()
+								.getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
 						long sec = ticks / 20;
 
 						json = String.format("""
@@ -147,7 +144,7 @@ public class WebStatus implements ClientModInitializer {
 								p.getMaxHealth(),
 								p.experienceLevel,
 								sec,
-								p.getHungerManager().getFoodLevel()
+								p.getFoodData().getFoodLevel()
 						);
 					}
 
